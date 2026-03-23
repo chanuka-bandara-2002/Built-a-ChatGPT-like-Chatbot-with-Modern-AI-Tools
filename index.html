@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>JIAT-Chatbot</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  .perspective { perspective: 1000px; }
+  .transform-3d { transform-style: preserve-3d; }
+  .hover-3d:hover { transform: rotateX(5deg) rotateY(5deg) scale(1.05); }
+  .glass { background: rgba(255, 255, 255, 0.1); backdrop-filter: blur(10px); border: 1px solid rgba(255, 255, 255, 0.2); }
+  .glass-dark { background: rgba(0, 0, 0, 0.3); backdrop-filter: blur(15px); border: 1px solid rgba(255, 255, 255, 0.1); }
+  .message-content { word-wrap: break-word; }
+  .typing-dots::after {
+    content: '';
+    animation: dots 1.5s steps(5, end) infinite;
+  }
+  @keyframes dots {
+    0%, 20% { color: rgba(0,0,0,0); text-shadow: .25em 0 0 rgba(0,0,0,0), .5em 0 0 rgba(0,0,0,0); }
+    40% { color: white; text-shadow: .25em 0 0 rgba(0,0,0,0), .5em 0 0 rgba(0,0,0,0); }
+    60% { text-shadow: .25em 0 0 white, .5em 0 0 rgba(0,0,0,0); }
+    80%, 100% { text-shadow: .25em 0 0 white, .5em 0 0 white; }
+  }
+</style>
+</head>
+
+<body class="bg-gradient-to-br from-slate-900 via-blue-900 to-indigo-900 text-white flex h-screen overflow-hidden font-sans perspective" style="font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', sans-serif;">
+
+<!-- Sidebar -->
+<div id="sidebar" class="w-64 glass-dark border-r border-white/20 flex flex-col p-4 transition-all duration-300 transform-3d hover-3d rounded-r-3xl">
+  
+  <button class="bg-blue-500/80 backdrop-blur-sm text-white py-3 rounded-2xl font-semibold mb-4 hover:scale-105 transition shadow-lg shadow-blue-500/50 border border-white/20">
+    + New Chat
+  </button>
+
+  <div class="flex-1 space-y-2 overflow-y-auto">
+    <div class="p-3 rounded-2xl glass hover:bg-white/10 cursor-pointer transition hover:transform hover:rotate-1 border border-white/10">
+      Chat 1
+    </div>
+    <div class="p-3 rounded-2xl glass hover:bg-white/10 cursor-pointer transition hover:transform hover:rotate-1 border border-white/10">
+      Chat 2
+    </div>
+  </div>
+
+  <div class="border-t border-white/20 pt-3 text-sm text-blue-300">
+    JIAT Chatbot
+  </div>
+</div>
+
+<!-- Main -->
+<div class="flex-1 flex flex-col">
+
+  <!-- Header -->
+  <div class="flex items-center justify-between p-4 border-b border-white/20 glass-dark rounded-b-3xl">
+    <button onclick="toggleSidebar()" class="text-blue-300 hover:text-blue-200 transition rounded-full p-2 hover:bg-white/10">☰</button>
+    <h1 class="font-semibold text-blue-200">JIAT Chatbot</h1>
+    <div class="flex items-center gap-2">
+      <button onclick="exportChat()" class="text-blue-300 hover:text-blue-200 transition rounded-full p-2 hover:bg-white/10" title="Export Chat">💾</button>
+      <button onclick="toggleSettings()" class="text-blue-300 hover:text-blue-200 transition rounded-full p-2 hover:bg-white/10" title="Settings">⚙️</button>
+      <button onclick="clearChat()" class="text-blue-300 hover:text-blue-200 transition rounded-full p-2 hover:bg-white/10" title="Clear Chat">🗑️</button>
+      <div class="text-blue-300 text-sm">● Online</div>
+    </div>
+  </div>
+
+  <!-- Chat Area -->
+  <div id="chatContainer" class="flex-1 overflow-y-auto px-4 py-6 space-y-6 max-w-3xl mx-auto w-full">
+
+    <!-- Welcome -->
+    <div class="text-center text-blue-300 mt-20">
+      <h2 class="text-3xl font-semibold mb-2 text-blue-200">Welcome to JIAT</h2>
+      <p class="text-lg">Ask anything. Get intelligent answers.</p>
+    </div>
+
+  </div>
+
+  <!-- Input -->
+  <div class="p-4 border-t border-white/20 glass-dark rounded-t-3xl">
+    <div class="max-w-3xl mx-auto">
+      <div class="flex items-center gap-3 mb-3">
+        <select id="modelSelect" class="glass border border-white/20 rounded-2xl px-4 py-3 text-white text-sm hover:border-blue-400/50 transition transform-3d hover-3d focus:border-blue-400 focus:outline-none bg-transparent">
+          <option value="stepfun/step-3.5-flash:free">StepFun 3.5 Flash (Free)</option>
+          <option value="nvidia/nemotron-3-super-120b-a12b:free">NVIDIA Nemotron 3 Super (Free)</option>
+          <option value="arcee-ai/trinity-large-preview:free">nvidia/nemotron-nano-12b-v2-vl:free</option>
+          <option value="meta-llama/llama-3.2-3b-instruct:free">Llama 3.2 3B (Free)</option>
+          <option value="microsoft/wizardlm-2-8x22b:free">WizardLM 2 8x22B (Free)</option>
+          <option value="anthropic/claude-3-haiku:beta">Claude 3 Haiku (Vision)</option>
+        </select>
+        <input id="apiKey" type="password" placeholder="OpenRouter API Key" class="glass border border-white/20 rounded-2xl px-4 py-3 text-white placeholder-blue-300 text-sm flex-1 hover:border-blue-400/50 transition transform-3d hover-3d focus:border-blue-400 focus:outline-none bg-transparent" />
+      </div>
+      <div class="flex items-center gap-3 
+                  glass border border-white/20 
+                  rounded-3xl px-4 py-3 shadow-inner shadow-black/40 transform-3d hover-3d">
+
+        <input id="imageInput" type="file" accept="image/*" class="hidden" onchange="handleImageSelect(event)">
+        <button onclick="document.getElementById('imageInput').click()" class="text-blue-300 hover:text-blue-200 transition rounded-full p-2 hover:bg-white/10 mr-2" title="Upload Image">📎</button>
+
+        <input id="input" type="text" placeholder="Message JIAT..."
+          class="flex-1 bg-transparent outline-none text-white placeholder-blue-300 focus:outline-none"/>
+
+        <button onclick="sendMessage()" 
+          class="bg-blue-500/80 backdrop-blur-sm text-white px-6 py-3 rounded-2xl font-semibold 
+                 shadow-lg shadow-blue-500/50 
+                 hover:scale-105 active:scale-95 transition transform-3d hover-3d focus:outline-none focus:ring-2 focus:ring-blue-400 border border-white/20">
+          ➤
+        </button>
+
+      </div>
+      <div id="imagePreview" class="mt-3 hidden">
+        <div class="flex items-center gap-3 glass rounded-2xl p-3 border border-white/20">
+          <img id="previewImg" class="w-16 h-16 rounded-xl object-cover" />
+          <span class="text-sm text-blue-300">Image attached</span>
+          <button onclick="removeImage()" class="text-red-400 hover:text-red-300 ml-auto">✕</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+
+let messages = [];
+let selectedImage = null;
+
+window.onload = () => {
+  const apiKey = localStorage.getItem('apiKey') || '';
+  document.getElementById('apiKey').value = apiKey;
+  document.getElementById('apiKey').addEventListener('input', () => {
+    localStorage.setItem('apiKey', document.getElementById('apiKey').value);
+  });
+};
+
+function toggleSidebar(){
+  const sidebar = document.getElementById("sidebar");
+  sidebar.classList.toggle("hidden");
+}
+
+function clearChat(){
+  const chat = document.getElementById("chatContainer");
+  chat.innerHTML = `
+    <div class="text-center text-blue-300 mt-20">
+      <h2 class="text-3xl font-semibold mb-2 text-blue-200">Welcome to JIAT</h2>
+      <p class="text-lg">Ask anything. Get intelligent answers.</p>
+    </div>
+  `;
+  messages = [];
+  removeImage();
+}
+
+function handleImageSelect(event) {
+  const file = event.target.files[0];
+  if (file) {
+    selectedImage = file;
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      document.getElementById('previewImg').src = e.target.result;
+      document.getElementById('imagePreview').classList.remove('hidden');
+    };
+    reader.readAsDataURL(file);
+  }
+}
+
+function removeImage() {
+  selectedImage = null;
+  document.getElementById('imageInput').value = '';
+  document.getElementById('imagePreview').classList.add('hidden');
+}
+
+function copyMessage(element) {
+  const text = element.querySelector('.message-content').innerText;
+  navigator.clipboard.writeText(text).then(() => {
+    // Show temporary feedback
+    const btn = element.querySelector('button[onclick*="copyMessage"]');
+    const original = btn.innerHTML;
+    btn.innerHTML = '✅';
+    setTimeout(() => btn.innerHTML = original, 1000);
+  });
+}
+
+function exportChat() {
+  const messages = document.querySelectorAll('#chatContainer > div');
+  let chatText = 'JIAT Chatbot Conversation\n\n';
+  messages.forEach(msg => {
+    const content = msg.querySelector('.message-content');
+    if (content) {
+      const timestamp = msg.querySelector('span.text-xs')?.innerText || '';
+      const isUser = msg.classList.contains('justify-end');
+      chatText += `${timestamp} ${isUser ? 'You' : 'JIAT'}: ${content.innerText}\n\n`;
+    }
+  });
+  const blob = new Blob([chatText], { type: 'text/plain' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `jiat-chat-${new Date().toISOString().split('T')[0]}.txt`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function toggleSettings() {
+  const modal = document.getElementById('settingsModal');
+  if (!modal.classList.contains('hidden')) {
+    // Opening modal, populate values
+    document.getElementById('modalApiKey').value = localStorage.getItem('apiKey') || '';
+    document.getElementById('modalModelSelect').value = document.getElementById('modelSelect').value;
+  }
+  modal.classList.toggle('hidden');
+}
+
+function saveSettings() {
+  const apiKey = document.getElementById('modalApiKey').value;
+  const model = document.getElementById('modalModelSelect').value;
+  
+  localStorage.setItem('apiKey', apiKey);
+  document.getElementById('apiKey').value = apiKey;
+  document.getElementById('modelSelect').value = model;
+  
+  toggleSettings();
+}
+
+async function sendMessage(){
+  const input = document.getElementById("input");
+  const chat = document.getElementById("chatContainer");
+
+  if(input.value.trim() === "") return;
+
+  const apiKey = localStorage.getItem('apiKey') || '';
+  const model = document.getElementById('modelSelect').value;
+
+  if (!apiKey) {
+    alert('Please enter your OpenRouter API Key');
+    return;
+  }
+
+  // Remove welcome screen
+  if(chat.children.length === 1){
+    chat.innerHTML = "";
+  }
+
+  // User Message
+  const user = document.createElement("div");
+  user.className = "flex justify-end";
+  let messageContent = input.value;
+  if (selectedImage) {
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      user.innerHTML = `
+        <div class="bg-blue-500/80 backdrop-blur-sm text-white px-4 py-3 rounded-3xl max-w-md shadow-lg shadow-blue-500/30 transform-3d hover-3d border border-white/20 relative group">
+          <div class="flex justify-between items-start mb-2">
+            <span class="text-xs text-blue-200">${new Date().toLocaleTimeString()}</span>
+            <button onclick="copyMessage(this.parentElement.parentElement)" class="opacity-0 group-hover:opacity-100 transition text-blue-200 hover:text-blue-100 text-sm">📋</button>
+          </div>
+          <img src="${e.target.result}" class="w-32 h-32 rounded-2xl mb-2 object-cover" />
+          <div class="message-content">${input.value}</div>
+        </div>
+      `;
+    };
+    reader.readAsDataURL(selectedImage);
+  } else {
+    user.innerHTML = `
+      <div class="bg-blue-500/80 backdrop-blur-sm text-white px-4 py-3 rounded-3xl max-w-md shadow-lg shadow-blue-500/30 transform-3d hover-3d border border-white/20 relative group">
+        <div class="flex justify-between items-start mb-2">
+          <span class="text-xs text-blue-200">${new Date().toLocaleTimeString()}</span>
+          <button onclick="copyMessage(this.parentElement.parentElement)" class="opacity-0 group-hover:opacity-100 transition text-blue-200 hover:text-blue-100 text-sm">📋</button>
+        </div>
+        <div class="message-content">${input.value}</div>
+      </div>
+    `;
+  }
+  chat.appendChild(user);
+
+  // Add to messages
+  messages.push({role: 'user', content: input.value});
+
+  // Bot Typing
+  const typing = document.createElement("div");
+  typing.className = "flex";
+  typing.innerHTML = `
+    <div class="glass border border-white/20 px-4 py-3 rounded-3xl max-w-md text-blue-300 shadow-lg">
+      <span class="typing-dots">Typing</span>
+    </div>
+  `;
+  chat.appendChild(typing);
+
+  chat.scrollTop = chat.scrollHeight;
+
+  try {
+    const response = await callOpenRouter(apiKey, model, messages, selectedImage);
+
+    typing.remove();
+
+    const bot = document.createElement("div");
+    bot.className = "flex";
+    bot.innerHTML = `
+      <div class="glass border border-white/20 px-4 py-3 rounded-3xl max-w-md shadow-lg transform-3d hover-3d relative group">
+        <div class="flex justify-between items-start mb-2">
+          <span class="text-xs text-blue-300">JIAT</span>
+          <button onclick="copyMessage(this.parentElement.parentElement)" class="opacity-0 group-hover:opacity-100 transition text-blue-300 hover:text-blue-200 text-sm">📋</button>
+        </div>
+        <div class="message-content">${response.replace(/\n/g, '<br>')}</div>
+      </div>
+    `;
+    chat.appendChild(bot);
+
+    // Add to messages
+    messages.push({role: 'assistant', content: response});
+
+  } catch (error) {
+    typing.remove();
+
+    const bot = document.createElement("div");
+    bot.className = "flex";
+    bot.innerHTML = `
+      <div class="bg-red-500/80 backdrop-blur-sm px-4 py-3 rounded-3xl max-w-md shadow-lg text-red-100 transform-3d hover-3d border border-white/20 relative group">
+        <div class="flex justify-between items-start mb-2">
+          <span class="text-xs text-red-200">Error</span>
+          <button onclick="copyMessage(this.parentElement.parentElement)" class="opacity-0 group-hover:opacity-100 transition text-red-200 hover:text-red-100 text-sm">📋</button>
+        </div>
+        <div class="message-content">${error.message}</div>
+      </div>
+    `;
+    chat.appendChild(bot);
+  }
+
+  chat.scrollTop = chat.scrollHeight;
+  input.value = "";
+  input.focus();
+  removeImage();
+}
+
+// Enter key
+document.getElementById("input").addEventListener("keypress", function(e){
+  if(e.key === "Enter"){
+    sendMessage();
+  }
+});
+
+</script>
+<script src="openrouter.js"></script>
+
+<!-- Settings Modal -->
+<div id="settingsModal" class="hidden fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50">
+  <div class="glass-dark rounded-3xl p-6 max-w-md w-full mx-4 border border-white/20">
+    <div class="flex justify-between items-center mb-4">
+      <h3 class="text-xl font-semibold text-blue-200">Settings</h3>
+      <button onclick="toggleSettings()" class="text-blue-300 hover:text-blue-200 text-xl">✕</button>
+    </div>
+    <div class="space-y-4">
+      <div>
+        <label class="block text-sm text-blue-300 mb-2">API Key</label>
+        <input id="modalApiKey" type="password" placeholder="Enter your OpenRouter API Key" class="w-full glass border border-white/20 rounded-2xl px-4 py-3 text-white placeholder-blue-300 focus:border-blue-400 focus:outline-none bg-transparent" />
+      </div>
+      <div>
+        <label class="block text-sm text-blue-300 mb-2">Default Model</label>
+        <select id="modalModelSelect" class="w-full glass border border-white/20 rounded-2xl px-4 py-3 text-white focus:border-blue-400 focus:outline-none bg-transparent">
+          <option value="stepfun/step-3.5-flash:free">StepFun 3.5 Flash (Free)</option>
+          <option value="nvidia/nemotron-3-super-120b-a12b:free">NVIDIA Nemotron 3 Super (Free)</option>
+          <option value="arcee-ai/trinity-large-preview:free">google/gemma-3-27b-it:free</option>
+          <option value="meta-llama/llama-3.2-3b-instruct:free">Llama 3.2 3B (Free)</option>
+          <option value="microsoft/wizardlm-2-8x22b:free">WizardLM 2 8x22B (Free)</option>
+          <option value="anthropic/claude-3-haiku:beta">Claude 3 Haiku (Vision)</option>
+        </select>
+      </div>
+      <div class="flex gap-3">
+        <button onclick="saveSettings()" class="flex-1 bg-blue-500/80 backdrop-blur-sm text-white py-3 rounded-2xl font-semibold hover:scale-105 transition">Save</button>
+        <button onclick="toggleSettings()" class="flex-1 glass text-blue-300 py-3 rounded-2xl font-semibold hover:bg-white/10 transition">Cancel</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+</body>
+</html>
